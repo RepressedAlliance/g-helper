@@ -501,14 +501,15 @@ namespace GHelper.Input
 
             if (e.Modifier == keyModifier)
             {
-                if (e.Key == keyProfile) modeControl.CyclePerformanceMode();
+                // Keep the global shortcuts in the full profile order for external automation.
+                if (e.Key == keyProfile) modeControl.CyclePerformanceMode(allModes: true);
                 if (e.Key == keyApp) Program.SettingsToggle();
                 if (e.Key == Keys.F20) ToggleMic();
             }
 
             if (e.Modifier == keyModifierAlt)
             {
-                if (e.Key == keyProfile) modeControl.CyclePerformanceMode(true);
+                if (e.Key == keyProfile) modeControl.CyclePerformanceMode(true, allModes: true);
 
                 if (e.Key == keyProfile0) modeControl.SetPerformanceMode(0, true);
                 if (e.Key == keyProfile1) modeControl.SetPerformanceMode(1, true);

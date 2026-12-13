@@ -39,19 +39,24 @@
 
         public static Dictionary<int, string> GetDictonary()
         {
-            Dictionary<int, string> modes = new Dictionary<int, string>
-            {
-              {2, Properties.Strings.Silent},
-              {0, Properties.Strings.Balanced},
-              {1, Properties.Strings.Turbo}
-            };
+            return GetList().ToDictionary(id => id, GetName);
+        }
 
-            for (int i = 3; i < maxModes; i++)
+        // Optional ordered shortcuts. Fall back to the stock layout for invalid or missing IDs.
+        public static List<int>? GetButtons()
+        {
+            var ids = AppConfig.GetString("mode_buttons")?.Split(',');
+            if (ids == null || ids.Length is < 3 or > 4) return null;
+
+            List<int> buttons = new();
+            foreach (var id in ids)
             {
-                if (Exists(i)) modes.Add(i, GetName(i));
+                if (!int.TryParse(id, out int mode) || mode < 0 || mode >= maxModes ||
+                    !Exists(mode) || buttons.Contains(mode)) return null;
+
+                buttons.Add(mode);
             }
-
-            return modes;
+            return buttons;
         }
 
         public static List<int> GetList()
@@ -67,6 +72,7 @@
 
         public static void Remove(int mode)
         {
+            if (GetButtons()?.Contains(mode) == true) AppConfig.Remove("mode_buttons");
             foreach (string clean in settings.Keys)
             {
                 AppConfig.Remove(clean + "_" + mode);
@@ -167,6 +173,9 @@
 
         public static string GetName(int mode)
         {
+            string name = AppConfig.GetString("mode_name_" + mode);
+            if (!string.IsNullOrWhiteSpace(name)) return name;
+
             switch (mode)
             {
                 case 0:
@@ -176,14 +185,14 @@
                 case 2:
                     return Properties.Strings.Silent;
                 default:
-                    return AppConfig.GetString("mode_name_" + mode);
+                    return "Custom " + (mode - 2);
             }
         }
 
 
-        public static int GetNext(bool back = false)
+        public static int GetNext(bool back = false, bool allModes = false)
         {
-            var modes = GetList();
+            var modes = allModes ? GetList() : GetButtons() ?? GetList();
             int index = modes.IndexOf(GetCurrent());
 
             if (back)

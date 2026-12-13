@@ -265,7 +265,7 @@ namespace GHelper
 
 
             comboModes.SelectionChangeCommitted += ComboModes_SelectedValueChanged;
-            comboModes.TextChanged += ComboModes_TextChanged;
+            comboModes.TextUpdate += ComboModes_TextUpdate;
             comboModes.KeyPress += ComboModes_KeyPress;
 
             Shown += Fans_Shown;
@@ -525,22 +525,32 @@ namespace GHelper
             if (e.KeyChar == 13) RenameToggle();
         }
 
-        private void ComboModes_TextChanged(object? sender, EventArgs e)
+        private int editingMode = -1;
+
+        private void ComboModes_TextUpdate(object? sender, EventArgs e)
         {
-            if (comboModes.DropDownStyle == ComboBoxStyle.DropDownList) return;
-            if (!Modes.IsCurrentCustom()) return;
-            AppConfig.SetMode("mode_name", comboModes.Text);
+            if (editingMode < 0 || editingMode != Modes.GetCurrent()) return;
+            if (string.IsNullOrWhiteSpace(comboModes.Text))
+                AppConfig.Remove("mode_name_" + editingMode);
+            else
+                AppConfig.Set("mode_name_" + editingMode, comboModes.Text);
         }
 
         private void RenameToggle()
         {
             if (comboModes.DropDownStyle == ComboBoxStyle.DropDownList)
+            {
+                editingMode = Modes.GetCurrent();
                 comboModes.DropDownStyle = ComboBoxStyle.DropDown;
+                comboModes.Focus();
+                comboModes.SelectAll();
+            }
             else
             {
                 var mode = Modes.GetCurrent();
                 FillModes();
                 comboModes.SelectedValue = mode;
+                modeControl.SetModeLabel();
             }
         }
 
@@ -562,6 +572,7 @@ namespace GHelper
 
         private void FillModes(bool contextMenu = true)
         {
+            editingMode = -1;
             comboModes.DropDownStyle = ComboBoxStyle.DropDownList;
             comboModes.DataSource = new BindingSource(Modes.GetDictonary(), null);
             comboModes.DisplayMember = "Value";
@@ -579,8 +590,10 @@ namespace GHelper
         public void InitMode()
         {
             int mode = Modes.GetCurrent();
+            if (editingMode >= 0 && editingMode != mode) FillModes();
             comboModes.SelectedValue = mode;
-            buttonRename.Visible = buttonRemove.Visible = Modes.IsCurrentCustom();
+            buttonRename.Visible = true;
+            buttonRemove.Visible = Modes.IsCurrentCustom();
         }
 
         private void ComboModes_SelectedValueChanged(object? sender, EventArgs e)

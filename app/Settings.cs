@@ -64,6 +64,7 @@ namespace GHelper
         {
 
             InitializeComponent();
+            InitModeButtons();
             InitTheme(true);
 
             gpuControl = new GPUModeControl(this);
@@ -71,9 +72,6 @@ namespace GHelper
             matrixControl = new AniMatrixControl(this);
             allyControl = new AllyControl(this);
 
-            buttonSilent.Text = Properties.Strings.Silent;
-            buttonBalanced.Text = Properties.Strings.Balanced;
-            buttonTurbo.Text = Properties.Strings.Turbo;
             buttonFans.Text = Properties.Strings.FansPower;
 
             buttonEco.Text = Properties.Strings.EcoMode;
@@ -113,9 +111,6 @@ namespace GHelper
             buttonQuit.AccessibleName = Properties.Strings.Quit;
             buttonUpdates.AccessibleName = Properties.Strings.BiosAndDriverUpdates;
             panelPerformance.AccessibleName = Properties.Strings.PerformanceMode;
-            buttonSilent.AccessibleName = Properties.Strings.Silent;
-            buttonBalanced.AccessibleName = Properties.Strings.Balanced;
-            buttonTurbo.AccessibleName = Properties.Strings.Turbo;
             buttonFans.AccessibleName = Properties.Strings.FansAndPower;
             panelGPU.AccessibleName = Properties.Strings.GPUMode;
             buttonEco.AccessibleName = Properties.Strings.EcoMode;
@@ -163,10 +158,6 @@ namespace GHelper
             buttonArmoury.BackColor = colorTurbo;
             buttonArmoury.ForeColor = SystemColors.ControlLightLight;
             buttonArmoury.Click += ButtonArmoury_Click;
-
-            buttonSilent.Click += ButtonSilent_Click;
-            buttonBalanced.Click += ButtonBalanced_Click;
-            buttonTurbo.Click += ButtonTurbo_Click;
 
             buttonEco.Click += ButtonEco_Click;
             buttonStandard.Click += ButtonStandard_Click;
@@ -859,13 +850,14 @@ namespace GHelper
             title.Enabled = false;
             contextMenuStrip.Items.Add(title);
 
-            foreach (var mode in Modes.GetDictonary())
+            RefreshModeButtons();
+            foreach (int mode in Modes.GetButtons() ?? Modes.GetList())
             {
-                var menuMode = new ToolStripMenuItem(mode.Value);
-                menuMode.Tag = mode.Key;
-                menuMode.Click += (sender, args) => { Program.modeControl.SetPerformanceMode(mode.Key); };
+                var menuMode = new ToolStripMenuItem(Modes.GetName(mode));
+                menuMode.Tag = mode;
+                menuMode.Click += (sender, args) => Program.modeControl.SetPerformanceMode(mode);
                 menuMode.Margin = padding;
-                menuMode.Checked = (mode.Key == currentMode);
+                menuMode.Checked = (mode == currentMode);
                 contextMenuStrip.Items.Add(menuMode);
             }
 
@@ -1752,33 +1744,18 @@ namespace GHelper
 
         protected void VisualiseMode(int mode)
         {
-            buttonSilent.Activated = false;
-            buttonBalanced.Activated = false;
-            buttonTurbo.Activated = false;
-            buttonFans.Activated = false;
+            foreach (var button in modeButtons)
+                button.Activated = button.Tag is int id && id == mode;
 
-            switch (mode)
-            {
-                case AsusACPI.PerformanceSilent:
-                    buttonSilent.Activated = true;
-                    break;
-                case AsusACPI.PerformanceTurbo:
-                    buttonTurbo.Activated = true;
-                    break;
-                case AsusACPI.PerformanceBalanced:
-                    buttonBalanced.Activated = true;
-                    break;
-                default:
-                    buttonFans.Activated = true;
-                    buttonFans.BorderColor = Modes.GetBase(mode) switch
-                    {
-                        AsusACPI.PerformanceSilent => colorEco,
-                        AsusACPI.PerformanceTurbo => colorTurbo,
-                        AsusACPI.PerformanceFullSpeed => Color.Orange,
-                        _ => colorStandard,
-                    };
-                    break;
-            }
+            buttonFans.Activated = !modeButtons.Any(button => button.Activated);
+            if (buttonFans.Activated)
+                buttonFans.BorderColor = Modes.GetBase(mode) switch
+                {
+                    AsusACPI.PerformanceSilent => colorEco,
+                    AsusACPI.PerformanceTurbo => colorTurbo,
+                    AsusACPI.PerformanceFullSpeed => Color.Orange,
+                    _ => colorStandard,
+                };
 
             foreach (var item in contextMenuStrip.Items)
             {
@@ -2025,19 +2002,60 @@ namespace GHelper
             Process.Start(new ProcessStartInfo("devmgmt.msc") { UseShellExecute = true });
         }
 
-        private void ButtonSilent_Click(object? sender, EventArgs e)
+        private readonly List<RButton> modeButtons = new();
+
+        private void InitModeButtons()
         {
-            Program.modeControl.SetPerformanceMode(AsusACPI.PerformanceSilent);
+            modeButtons.AddRange([buttonSilent, buttonBalanced, buttonTurbo]);
+            if (Modes.GetButtons()?.Count == 4)
+            {
+                var fourth = new RButton
+                {
+                    Name = "buttonFourthMode",
+                    Dock = DockStyle.Fill,
+                    Margin = buttonTurbo.Margin,
+                    Image = Properties.Resources.icons8_game_controller_48,
+                    ImageAlign = buttonTurbo.ImageAlign,
+                    TextImageRelation = buttonTurbo.TextImageRelation,
+                    TabIndex = buttonTurbo.TabIndex + 1,
+                    BorderColor = colorCustom
+                };
+                tablePerf.ColumnCount = 5;
+                // Reserve more room for the localized Fans + Power label.
+                tablePerf.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35F));
+                tablePerf.ColumnStyles[3].Width = 30F;
+                tablePerf.SetColumn(buttonFans, 4);
+                tablePerf.Controls.Add(fourth, 3, 0);
+                modeButtons.Add(fourth);
+            }
+
+            foreach (var button in modeButtons)
+                button.Click += (_, _) =>
+                {
+                    if (button.Tag is int id && Modes.Exists(id))
+                        Program.modeControl.SetPerformanceMode(id);
+                };
+            RefreshModeButtons();
         }
 
-        private void ButtonBalanced_Click(object? sender, EventArgs e)
+        private void RefreshModeButtons()
         {
-            Program.modeControl.SetPerformanceMode(AsusACPI.PerformanceBalanced);
-        }
-
-        private void ButtonTurbo_Click(object? sender, EventArgs e)
-        {
-            Program.modeControl.SetPerformanceMode(AsusACPI.PerformanceTurbo);
+            var ids = Modes.GetButtons() ?? new List<int> { 2, 0, 1 };
+            for (int i = 0; i < modeButtons.Count; i++)
+            {
+                var button = modeButtons[i];
+                if (i >= ids.Count)
+                {
+                    // A pinned profile was removed while the window was open.
+                    button.Tag = null;
+                    button.Visible = false;
+                    tablePerf.ColumnStyles[i].Width = 0;
+                    tablePerf.ColumnStyles[4].Width = 25F;
+                    continue;
+                }
+                button.Tag = ids[i];
+                button.Text = button.AccessibleName = Modes.GetName(ids[i]);
+            }
         }
 
 

@@ -212,7 +212,7 @@ namespace GHelper.Mode
 
         }
 
-        public void CyclePerformanceMode(bool back = false)
+        public void CyclePerformanceMode(bool back = false, bool allModes = false)
         {
             int delay = AppConfig.Get("mode_delay", 1000);
 
@@ -224,7 +224,7 @@ namespace GHelper.Mode
 
             modeToggleTimer.Stop();
             modeToggleTimer.Start();
-            Modes.SetCurrent(Modes.GetNext(back));
+            Modes.SetCurrent(Modes.GetNext(back, allModes));
             Toast();
         }
 
